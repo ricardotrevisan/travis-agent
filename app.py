@@ -38,6 +38,7 @@ EVOLUTION_APIKEY = _resolve_env("EVOLUTION_APIKEY", "WA_AGENT_EVOLUTION_APIKEY")
 INSTANCE = _resolve_env("INSTANCE", "WA_AGENT_INSTANCE", "default") or "default"
 SEARCH_TIMEOUT = float(os.getenv("SEARCH_TIMEOUT", "10"))
 TASK_CALLBACK_SECRET = (os.getenv("TASK_CALLBACK_SECRET") or "").strip()
+WEBHOOK_SECRET = (os.getenv("WEBHOOK_SECRET") or "").strip()
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 REDIS_DB = int(os.getenv("REDIS_DB", "0"))
@@ -186,6 +187,12 @@ def handle_webhook_v2_text(wa_event: dict, instance_name: str) -> str:
 # ---------------------------------------------------------------------
 @app.post("/webhook")
 def webhook():
+    header_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
+
+    if WEBHOOK_SECRET and header_secret != WEBHOOK_SECRET:
+        print("[webhook] unauthorized: missing or invalid secret")
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+
     data = request.json
     if not data:
         return jsonify({"status": "empty"}), 200
